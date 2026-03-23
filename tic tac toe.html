@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Crazy Tic Tac Toe</title>
+
+<style>
+body {
+  font-family: Arial;
+  text-align: center;
+  background: radial-gradient(circle, #0f172a, #020617);
+  color: white;
+}
+
+h1 {
+  margin-top: 20px;
+  text-shadow: 0 0 15px #00f0ff;
+  cursor: pointer;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, 110px);
+  gap: 10px;
+  justify-content: center;
+  margin-top: 20px;
+}
+
+.cell {
+  width: 110px;
+  height: 110px;
+  font-size: 42px;
+  cursor: pointer;
+  background: #020617;
+  border: 2px solid #00f0ff;
+  color: #00f0ff;
+  border-radius: 12px;
+}
+
+button {
+  margin-top: 10px;
+  padding: 10px;
+  cursor: pointer;
+}
+
+#mikuContainer {
+  display: none;
+  margin-top: 20px;
+}
+</style>
+
+</head>
+<body>
+
+<h1 ondblclick="showMiku()">⚡ Crazy Tic Tac Toe</h1>
+
+<p id="status">Du bist X – dein Zug</p>
+<p id="score">Du: 0 | Computer: 0</p>
+
+<div class="board" id="board"></div>
+
+<button onclick="restartGame()">Neustart</button>
+
+<!-- Pokal -->
+<div id="trophy" style="display:none; font-size:80px;">🏆</div>
+<div id="winnerText"></div>
+
+<!-- Miku -->
+<div id="mikuContainer">
+  <img src="https://i.imgur.com/3ZQ3Z9y.png" width="120">
+  <p>blue hair blue tide hiding in your wifi</p>
+  <p><b>hi ich bin miku 😄</b></p>
+  <p id="mikuComment"></p>
+</div>
+
+<!-- Sounds -->
+<audio id="clickSound" src="https://assets.mixkit.co/sfx/preview/mixkit-arcade-game-jump-coin-216.wav"></audio>
+<audio id="winSound" src="https://assets.mixkit.co/sfx/preview/mixkit-winning-chimes-2015.wav"></audio>
+<audio id="bgMusic" src="https://assets.mixkit.co/music/preview/mixkit-retro-game-loop-210.wav" loop></audio>
+
+<script>
+const board = document.getElementById("board");
+const status = document.getElementById("status");
+const scoreDisplay = document.getElementById("score");
+const trophy = document.getElementById("trophy");
+const winnerText = document.getElementById("winnerText");
+
+const clickSound = document.getElementById("clickSound");
+const winSound = document.getElementById("winSound");
+const bgMusic = document.getElementById("bgMusic");
+
+let cells = Array(9).fill("");
+let gameOver = false;
+let playerScore = 0;
+let aiScore = 0;
+
+let trollActive = false;
+
+bgMusic.volume = 0.3;
+bgMusic.play();
+
+// Miku Kommentare
+const mikuLines = [
+  "👀 interesting move…",
+  "😎 du schaffst das!",
+  "😂 was war DAS??",
+  "😈 der Computer wird gewinnen",
+  "🎮 nice try!",
+  "💙 miku ist stolz auf dich",
+  "😏 hmm… fragwürdig",
+  "🔥 das wird spannend"
+];
+
+function mikuTalk() {
+  const comment = document.getElementById("mikuComment");
+  const random = mikuLines[Math.floor(Math.random()*mikuLines.length)];
+  comment.textContent = random;
+}
+
+// Board
+function createBoard() {
+  board.innerHTML = "";
+
+  for (let i=0;i<9;i++){
+    let cell = document.createElement("button");
+    cell.classList.add("cell");
+
+    cell.addEventListener("click", () => playerMove(i, cell));
+
+    // Mittelfeld Easter Egg
+    if (i === 4) {
+      cell.addEventListener("dblclick", trollMode);
+    }
+
+    board.appendChild(cell);
+  }
+}
+
+// Gewinner prüfen
+function checkWinner(c){
+  const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  for (let combo of wins){
+    let [a,b,d]=combo;
+    if(c[a] && c[a]===c[b] && c[a]===c[d]) return c[a];
+  }
+  return null;
+}
+
+// Spieler
+function playerMove(i,cell){
+  if(cells[i]!=="" || gameOver) return;
+
+  cells[i]="X";
+  cell.textContent="X";
+  clickSound.play();
+
+  mikuTalk();
+
+  if(endGame()) return;
+
+  setTimeout(aiMove,400);
+}
+
+// KI
+function aiMove(){
+  let move = getBestMove();
+  cells[move]="O";
+  board.children[move].textContent="O";
+
+  clickSound.play();
+  mikuTalk();
+
+  endGame();
+}
+
+// KI Logik
+function getBestMove(){
+  for(let i=0;i<9;i++){
+    if(cells[i]===""){
+      let test=[...cells]; test[i]="O";
+      if(checkWinner(test)==="O") return i;
+    }
+  }
+
+  for(let i=0;i<9;i++){
+    if(cells[i]===""){
+      let test=[...cells]; test[i]="X";
+      if(checkWinner(test)==="X") return i;
+    }
+  }
+
+  if(cells[4]==="") return 4;
+
+  let empty = cells.map((v,i)=>v===""?i:null).filter(v=>v!==null);
+  return empty[Math.floor(Math.random()*empty.length)];
+}
+
+// Spielende
+function endGame(){
+  let winner = checkWinner(cells);
+
+  if(winner){
+    if(winner==="X"){playerScore++; status.textContent="🎉 Du gewinnst!";}
+    else {aiScore++; status.textContent="💻 Computer gewinnt!";}
+
+    winSound.play();
+    updateScore();
+    gameOver=true;
+    checkChampion();
+    return true;
+  }
+
+  if(!cells.includes("")){
+    status.textContent="😐 Unentschieden!";
+    gameOver=true;
+    return true;
+  }
+
+  status.textContent="Du bist X – dein Zug";
+  return false;
+}
+
+// Score
+function updateScore(){
+  scoreDisplay.textContent = `Du: ${playerScore} | Computer: ${aiScore}`;
+}
+
+// Neustart
+function restartGame(){
+  if(playerScore>=10 || aiScore>=10){
+    playerScore=0;
+    aiScore=0;
+    trophy.style.display="none";
+    winnerText.style.display="none";
+  }
+
+  cells=Array(9).fill("");
+  gameOver=false;
+  createBoard();
+  updateScore();
+}
+
+// Champion
+function checkChampion(){
+  if(playerScore>=10 || aiScore>=10){
+    trophy.style.display="block";
+    winnerText.style.display="block";
+    winnerText.textContent = playerScore>=10 ?
+      "🎉 Du bist Champion!" :
+      "💻 Computer ist Champion!";
+  }
+}
+
+// 😈 Troll Mode
+function trollMode(){
+  if(trollActive) return;
+
+  trollActive=true;
+  alert("😈 Ich gewinne immer...");
+  document.body.style.background="#2b0000";
+}
+
+// 🎤 Miku anzeigen
+function showMiku(){
+  document.getElementById("mikuContainer").style.display="block";
+}
+
+createBoard();
+</script>
+
+</body>
+</html>
